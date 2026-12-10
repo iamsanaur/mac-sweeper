@@ -74,13 +74,26 @@ jobs:
         run: |
           set -o pipefail
           xcodebuild -project App/Aurora.xcodeproj -scheme AuroraAppStore -configuration Debug \
-            -destination 'platform=macOS' -derivedDataPath build/DerivedData \
+            -destination 'platform=macOS' -derivedDataPath build/DerivedDataAppStore \
             CODE_SIGNING_ALLOWED=NO build 2>&1 | tee build/xcodebuild-appstore.log | grep -E "error:|warning:|BUILD" || true
           grep -q "BUILD SUCCEEDED" build/xcodebuild-appstore.log
+      - name: Launch smoke test
+        # Starts the unsigned Direct build on the (ephemeral) runner, checks that
+        # it stays up, and captures a screenshot. Nothing is scanned or cleaned:
+        # a fresh install opens on the onboarding screen and waits for input.
+        run: |
+          APP=$(find build/DerivedData/Build/Products/Debug -maxdepth 1 -name 'AURORA.app' | head -1)
+          "$APP/Contents/MacOS/AURORA" > build/launch.log 2>&1 &
+          PID=$!
+          sleep 12
+          screencapture -x build/launch.png || true
+          if kill -0 $PID; then echo "AURORA is running"; kill $PID; else echo "AURORA exited early"; cat build/launch.log; exit 1; fi
       - name: Upload build logs
         if: always()
         uses: actions/upload-artifact@v4
         with:
           name: xcodebuild-logs
-          path: build/*.log
+          path: |
+            build/*.log
+            build/*.png
           if-no-files-found: ignore

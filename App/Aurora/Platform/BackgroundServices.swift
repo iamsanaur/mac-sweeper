@@ -50,10 +50,9 @@ final class AutomationScheduler {
         s.tolerance = interval * 0.1
         s.qualityOfService = .utility
         s.schedule { completion in
-            nonisolated(unsafe) let done = completion
             Task.detached(priority: .utility) {
                 await work()
-                done(.finished)
+                completion(.finished)
             }
         }
         schedulers[id] = s
