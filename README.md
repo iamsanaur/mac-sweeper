@@ -36,6 +36,8 @@ Most cleaners show a big scary number and a big green button. AURORA instead sho
 - 🔒 **Nothing leaves your Mac.** No account, no telemetry, no network calls. Explanations are generated on-device.
 - 💽 **External drives included.** It finds build products on your external SSDs, maps any drive, and finds large files and duplicates across drives.
 
+> ⭐ **If AURORA freed up space on your Mac, a star helps others find it.**
+
 ## ⚙️ Built with Rust
 
 Everything that touches the file system is done by **`aurora-core`, a Rust engine** (about 6,000 lines, 53 tests). SwiftUI handles the interface and the macOS-only APIs.
@@ -174,6 +176,10 @@ docs/                     architecture, security model, permissions, testing, ro
 ## Documentation
 
 [Architecture](docs/ARCHITECTURE.md) · [Security model](docs/SECURITY_MODEL.md) · [Permissions](docs/PERMISSIONS.md) · [Design system](docs/DESIGN_SYSTEM.md) · [Building](docs/BUILDING.md) · [Testing](docs/TESTING.md) · [Roadmap](docs/ROADMAP.md) · [Product requirements](docs/PRD.md) · [Release checklist](docs/RELEASE_CHECKLIST.md)
+
+## Contributing
+
+Know a cache AURORA misses? [Suggest a cleanup rule](https://github.com/iamsanaur/mac-sweeper/issues/new?template=cleanup_rule.yml), or read [CONTRIBUTING.md](CONTRIBUTING.md). Each new rule needs a plain-English explanation and a test. Questions and ideas go in [Discussions](https://github.com/iamsanaur/mac-sweeper/discussions).
 
 ## License
 

@@ -1,0 +1,25 @@
+name: Bug report
+description: Something went wrong or looked wrong
+labels: [bug]
+body:
+  - type: markdown
+    attributes:
+      value: "Thanks for the report! If this is about AURORA moving something it shouldn't, please use **Security → Report a vulnerability** instead."
+  - type: textarea
+    id: what
+    attributes: { label: What happened?, description: Include what you expected to happen. }
+    validations: { required: true }
+  - type: textarea
+    id: steps
+    attributes: { label: Steps to reproduce }
+  - type: input
+    id: version
+    attributes: { label: AURORA version, placeholder: "0.1.0" }
+    validations: { required: true }
+  - type: input
+    id: macos
+    attributes: { label: macOS version and Mac, placeholder: "macOS 15.2, MacBook Air M2" }
+    validations: { required: true }
+  - type: textarea
+    id: logs
+    attributes: { label: Screenshots or crash report, description: "Crash reports are in Console → Crash Reports → AURORA." }

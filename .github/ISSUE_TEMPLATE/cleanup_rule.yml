@@ -1,0 +1,16 @@
+name: Suggest a cleanup rule
+description: A cache, build folder or leftover AURORA should know about
+labels: [rule-request]
+body:
+  - type: input
+    id: tool
+    attributes: { label: Tool or app, placeholder: "e.g. Bun, Flutter, JetBrains IDEs" }
+    validations: { required: true }
+  - type: textarea
+    id: paths
+    attributes: { label: Paths, description: "Where it lives, e.g. ~/.bun/install/cache" }
+    validations: { required: true }
+  - type: textarea
+    id: safety
+    attributes: { label: Is it safe to remove?, description: What recreates it, and what is lost (downloads, settings, sign-ins)? A link to the tool's docs helps. }
+    validations: { required: true }
