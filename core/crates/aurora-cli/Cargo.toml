@@ -1,0 +1,14 @@
+[package]
+name = "aurora-cli"
+description = "Read-only command-line front end to the AURORA engine (development and diagnostics)."
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+
+[[bin]]
+name = "aurora"
+path = "src/main.rs"
+
+[dependencies]
+aurora-core.workspace = true
+serde_json.workspace = true

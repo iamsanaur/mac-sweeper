@@ -1,0 +1,22 @@
+[package]
+name = "aurora-ffi"
+description = "UniFFI bindings exposing the AURORA engine to Swift."
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+
+[lib]
+crate-type = ["staticlib", "cdylib", "lib"]
+name = "aurora_ffi"
+
+[[bin]]
+name = "uniffi-bindgen"
+path = "uniffi-bindgen.rs"
+
+[dependencies]
+aurora-core.workspace = true
+uniffi = { workspace = true, features = ["cli"] }
+thiserror.workspace = true
+
+[build-dependencies]
+uniffi = { workspace = true, features = ["build"] }
