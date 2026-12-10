@@ -14,8 +14,12 @@ struct PageHeader<Trailing: View>: View {
             VStack(alignment: .leading, spacing: Theme.Spacing.xxs) {
                 Text(title).font(Theme.Typography.pageTitle)
                     .accessibilityAddTraits(.isHeader)
+                // No `.fixedSize(vertical:)` here: when AppKit asks the split view for its
+                // minimum size, SwiftUI measures at a near-zero width, and a fixed-size
+                // subtitle then reports thousands of points of height. That became the
+                // window's minimum height and pushed the whole layout off-screen.
                 Text(subtitle).font(Theme.Typography.body).foregroundStyle(.secondary)
-                    .fixedSize(horizontal: false, vertical: true)
+                    .lineLimit(1...3)
             }
             Spacer(minLength: Theme.Spacing.md)
             trailing
