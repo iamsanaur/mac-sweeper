@@ -42,7 +42,7 @@ public struct CleanupSelection: Sendable, Equatable {
         if on != isSelected(item) { toggle(item) }
     }
 
-    public mutating func selectAll(in category: Category, includingReview: Bool) {
+    public mutating func selectAll(in category: ItemCategory, includingReview: Bool) {
         for it in items where it.category == category && canSelect(it) {
             if it.recommendation == .moveToTrash || includingReview {
                 selected.insert(it.path)

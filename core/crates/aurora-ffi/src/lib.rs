@@ -128,7 +128,7 @@ macro_rules! mirror_enum {
     };
 }
 
-mirror_enum!(Category, ac::Category, [
+mirror_enum!(ItemCategory, ac::Category, [
     UserCache, ApplicationCache, SystemLog, TemporaryFiles, BrowserCache, OldInstaller, DeveloperCache,
     DeveloperBuildArtifact, DeveloperDependencies, DeveloperEnvironment, ApplicationLeftover, LargeFile,
     OldFile, Duplicate, Download, Trash, ApplicationBundle, Other,
@@ -138,7 +138,7 @@ mirror_enum!(FileKind, ac::analyzer::FileKind, [Image, Video, Audio, Document, A
 mirror_enum!(LaunchScope, ac::startup::LaunchScope, [UserAgent, GlobalAgent, GlobalDaemon]);
 
 #[uniffi::export]
-pub fn category_title(category: Category) -> String {
+pub fn category_title(category: ItemCategory) -> String {
     ac::Category::from(category).title().to_string()
 }
 
@@ -193,7 +193,7 @@ pub struct ScanItem {
     pub name: String,
     pub size: SizeInfo,
     pub modified_secs: i64,
-    pub category: Category,
+    pub category: ItemCategory,
     pub rule_id: String,
     pub owner_app: Option<String>,
     pub risk: Risk,
@@ -251,7 +251,7 @@ impl From<ScanItem> for ac::ScanItem {
 
 #[derive(uniffi::Record, Clone, Debug)]
 pub struct CategorySummary {
-    pub category: Category,
+    pub category: ItemCategory,
     pub title: String,
     pub item_count: u64,
     pub logical_bytes: u64,
@@ -381,7 +381,7 @@ pub struct CleanupRequest {
     pub path: String,
     pub identity: Option<FileIdentity>,
     pub proposed_risk: Risk,
-    pub category: Category,
+    pub category: ItemCategory,
     pub rule_id: String,
     pub user_confirmed: bool,
     pub logical_bytes: u64,
@@ -667,7 +667,7 @@ pub fn cleanup_request_for_duplicate(file: DuplicateFile) -> CleanupRequest {
         path: file.path,
         identity: Some(file.identity),
         proposed_risk: file.risk,
-        category: Category::Duplicate,
+        category: ItemCategory::Duplicate,
         rule_id: "duplicate".into(),
         user_confirmed: true,
         logical_bytes: file.logical_bytes,

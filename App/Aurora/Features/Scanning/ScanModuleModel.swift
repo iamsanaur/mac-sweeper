@@ -27,7 +27,7 @@ final class ScanModuleModel {
     private(set) var lastCleanup: CleanupReport?
     private(set) var scannedAt: Date?
     var focused: ScanItem?
-    var categoryFilter: Category?
+    var categoryFilter: ItemCategory?
     var searchText = ""
     var showConfirmation = false
 

@@ -164,6 +164,6 @@ final class EngineIntegrationTests: XCTestCase {
         XCTAssertLessThanOrEqual(s.processes.count, 3)
         XCTAssertEqual(Formatting.bytes(UInt64(1_500)), "1.5 KB")
         XCTAssertEqual(Risk.red.title, "Protected")
-        XCTAssertEqual(Category.browserCache.title, "Browser Caches")
+        XCTAssertEqual(ItemCategory.browserCache.title, "Browser Caches")
     }
 }

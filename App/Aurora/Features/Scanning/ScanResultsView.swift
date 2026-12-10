@@ -177,7 +177,7 @@ struct CategoryChips: View {
         }
     }
 
-    private func chip(_ category: Category?, title: String, bytes: UInt64) -> some View {
+    private func chip(_ category: ItemCategory?, title: String, bytes: UInt64) -> some View {
         let on = model.categoryFilter == category
         return Button {
             withAnimation(Theme.Motion.quick) { model.categoryFilter = category }

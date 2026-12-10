@@ -59,7 +59,7 @@ extension Risk {
     }
 }
 
-extension Category {
+extension ItemCategory {
     public var title: String { categoryTitle(category: self) }
 
     public var symbolName: String {

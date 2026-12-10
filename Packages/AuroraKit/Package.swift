@@ -17,7 +17,6 @@ let ffiTarget: Target = .binaryTarget(name: "aurora_ffiFFI", path: "Frameworks/A
 let ffiLinker: [LinkerSetting] = [
     .linkedFramework("CoreFoundation"),
     .linkedFramework("IOKit"),
-    .linkedFramework("SystemConfiguration"),
     .linkedLibrary("iconv"),
 ]
 #else
