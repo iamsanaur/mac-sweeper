@@ -13,6 +13,7 @@ It explains every file it finds, moves only what you approve to the Trash, and l
 [![UI: SwiftUI](https://img.shields.io/badge/UI-SwiftUI-0d96f6?logo=swift&logoColor=white)](App/)
 [![macOS 14+](https://img.shields.io/badge/macOS-14%2B-111?logo=apple&logoColor=white)](#download)
 [![Universal](https://img.shields.io/badge/Apple%20Silicon%20%2B%20Intel-universal-555)](#download)
+[![License: MIT](https://img.shields.io/badge/license-MIT-blue)](LICENSE)
 [![CI](https://github.com/iamsanaur/mac-sweeper/actions/workflows/ci.yml/badge.svg)](https://github.com/iamsanaur/mac-sweeper/actions/workflows/ci.yml)
 
 **[⬇ Download for Mac](https://github.com/iamsanaur/mac-sweeper/releases/latest)** · [How it stays safe](#safety-first) · [Build from source](#build-from-source)
@@ -176,7 +177,7 @@ docs/                     architecture, security model, permissions, testing, ro
 
 ## License
 
-No open-source license has been chosen yet. The source is public to read, but all rights are reserved by the author.
+AURORA is released under the [MIT License](LICENSE).
 
 <div align="center">
 <br>
