@@ -154,23 +154,35 @@ struct LegendDot: View {
 struct AuroraRing: View {
     var progress: Double?
     var lineWidth: CGFloat = 10
-    @State private var spin = false
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
     var body: some View {
         ZStack {
             Circle().stroke(Theme.Palette.track, lineWidth: lineWidth)
-            Circle()
-                .trim(from: 0, to: progress.map { CGFloat(max(0.02, min(1, $0))) } ?? 0.28)
-                .stroke(Theme.Palette.brandAngular, style: StrokeStyle(lineWidth: lineWidth, lineCap: .round))
-                .rotationEffect(.degrees(-90 + (progress == nil && spin ? 360 : 0)))
-                .animation(progress == nil && !reduceMotion ? .linear(duration: 1.4).repeatForever(autoreverses: false) : Theme.Motion.standard, value: spin)
-                .animation(Theme.Motion.standard, value: progress)
+            if progress == nil && !reduceMotion {
+                // Indeterminate: rotation is computed from the clock each frame. A
+                // `repeatForever` animation started in onAppear leaks into the layout
+                // transaction of sibling views and makes AppKit-hosted controls
+                // (e.g. the Stop button) move forever, which crashes AppKit's layout.
+                TimelineView(.animation) { context in
+                    let t = context.date.timeIntervalSinceReferenceDate
+                    arc(to: 0.28).rotationEffect(.degrees(-90 + (t.truncatingRemainder(dividingBy: 1.4) / 1.4) * 360))
+                }
+            } else {
+                arc(to: progress.map { CGFloat(max(0.02, min(1, $0))) } ?? 0.28)
+                    .rotationEffect(.degrees(-90))
+                    .animation(Theme.Motion.standard, value: progress)
+            }
         }
-        .onAppear { spin = true }
         .accessibilityElement()
         .accessibilityLabel("Progress")
         .accessibilityValue(progress.map { "\(Int($0 * 100)) percent" } ?? "In progress")
+    }
+
+    private func arc(to end: CGFloat) -> some View {
+        Circle()
+            .trim(from: 0, to: end)
+            .stroke(Theme.Palette.brandAngular, style: StrokeStyle(lineWidth: lineWidth, lineCap: .round))
     }
 }
 

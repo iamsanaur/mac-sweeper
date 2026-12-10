@@ -40,21 +40,29 @@ struct ScanModuleView<Accessory: View>: View {
     @Environment(AppModel.self) private var app
 
     var body: some View {
-        VStack(spacing: 0) {
-            PageHeader(title: descriptor.title, subtitle: descriptor.subtitle) {
-                if model.phase == .results {
-                    Button { model.start(engine: app.engine) } label: { Label("Rescan", systemImage: "arrow.clockwise") }
-                        .disabled(model.isBusy)
+        // The item detail is a plain SwiftUI side panel, not `.inspector`. Inside a
+        // NavigationSplitView, `.inspector` adds a nested AppKit split view; inserting it
+        // while scan progress re-renders the window sent AppKit's constraint pass into
+        // an endless loop ("more Update Constraints in Window passes than there are
+        // views"), which crashed the app when Smart Scan started.
+        HStack(spacing: 0) {
+            VStack(spacing: 0) {
+                PageHeader(title: descriptor.title, subtitle: descriptor.subtitle) {
+                    if model.phase == .results {
+                        Button { model.start(engine: app.engine) } label: { Label("Rescan", systemImage: "arrow.clockwise") }
+                            .disabled(model.isBusy)
+                    }
                 }
+                accessory
+                Divider()
+                content
             }
-            accessory
-            Divider()
-            content
-        }
-        .inspector(isPresented: .constant(model.focused != nil && model.phase == .results)) {
-            if let item = model.focused {
+            .frame(maxWidth: .infinity)
+            if model.phase == .results, let item = model.focused {
+                Divider()
                 ItemInspector(item: item, explanation: app.engine?.explain(item: item)) { model.focused = nil }
-                    .inspectorColumnWidth(min: 280, ideal: Theme.Layout.inspectorWidth, max: 420)
+                    .frame(width: Theme.Layout.inspectorWidth)
+                    .background(Theme.Palette.surface)
             }
         }
         .sheet(isPresented: $model.showConfirmation) {
