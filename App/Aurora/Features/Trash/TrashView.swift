@@ -19,6 +19,10 @@ struct TrashView: View {
                     Text(Formatting.bytes(t.size.allocated)).font(Theme.Typography.heroFigure)
                     Text("\(t.itemCount) item\(t.itemCount == 1 ? "" : "s") in your Trash\(t.size.unreadable > 0 ? " (some contents could not be measured)" : "")")
                         .font(Theme.Typography.body).foregroundStyle(.secondary)
+                    if t.otherDisksItemCount > 0 {
+                        Text("Includes \(Formatting.bytes(t.otherDisksSize.allocated)) (\(t.otherDisksItemCount) item\(t.otherDisksItemCount == 1 ? "" : "s")) trashed from external drives. That space is freed on those drives when the Trash is emptied.")
+                            .font(Theme.Typography.caption).foregroundStyle(.secondary).multilineTextAlignment(.center).frame(maxWidth: 520)
+                    }
                 } else {
                     ProgressView()
                 }

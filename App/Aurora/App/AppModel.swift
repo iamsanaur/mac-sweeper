@@ -14,6 +14,10 @@ final class AppModel {
 
     private(set) var fullDiskAccess: FullDiskAccess.Status = .undetermined
     private(set) var hasFolderAccess = true
+    /// Local disks other than the startup disk (external SSDs, second disks). Empty in the
+    /// sandboxed build, which can only reach folders the user picks.
+    private(set) var externalVolumes: [VolumeInfo] = []
+    @ObservationIgnored private var mountObservers: [NSObjectProtocol] = []
 
     // Module models
     let smartScan: ScanModuleModel
@@ -88,9 +92,25 @@ final class AppModel {
     func start() async {
         FolderAccess.shared.restore()
         refreshPermissions()
+        refreshVolumes()
+        if mountObservers.isEmpty {
+            let nc = NSWorkspace.shared.notificationCenter
+            for name in [NSWorkspace.didMountNotification, NSWorkspace.didUnmountNotification, NSWorkspace.didRenameVolumeNotification] {
+                mountObservers.append(nc.addObserver(forName: name, object: nil, queue: .main) { [weak self] _ in
+                    MainActor.assumeIsolated {
+                        self?.refreshVolumes()
+                        self?.dashboard.refresh(engine: self?.engine)
+                    }
+                })
+            }
+        }
         dashboard.refresh(engine: engine)
         history.refresh(engine: engine)
         configureAutomation()
+    }
+
+    func refreshVolumes() {
+        externalVolumes = FolderAccess.isSandboxed ? [] : (engine?.externalVolumes() ?? [])
     }
 
     func refreshPermissions() {

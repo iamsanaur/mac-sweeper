@@ -35,6 +35,8 @@ final class LargeFilesModel {
     var age: AgeFilter = .any
     var kind: FileKind?
     var sortByDate = false
+    /// Also search local disks other than the startup disk (external SSDs).
+    var includeExternalDrives = true
     var focused: String?
     var showConfirmation = false
     @ObservationIgnored var onCleanupFinished: (() -> Void)?
@@ -52,13 +54,14 @@ final class LargeFilesModel {
         return files
     }
 
-    func start(engine: AuroraEngine?) {
+    func start(engine: AuroraEngine?, externalDrives: [String] = []) {
         guard let engine, !isBusy else { return }
         let op = BackgroundOperation()
         self.op = op
         phase = .scanning
         lastCleanup = nil
-        let filter = LargeFileFilter(roots: [EngineFactory.realHomeDirectory.path], minSize: minSize,
+        let roots = [EngineFactory.realHomeDirectory.path] + (includeExternalDrives ? externalDrives : [])
+        let filter = LargeFileFilter(roots: roots, minSize: minSize,
                                      minAgeDays: age == .any ? nil : age.rawValue, kinds: nil,
                                      includePackageContents: false, exclude: [], limit: 2000)
         Task {
@@ -107,7 +110,7 @@ struct LargeFilesView: View {
     var body: some View {
         @Bindable var model = app.largeFiles
         VStack(spacing: 0) {
-            PageHeader(title: "Large & Old Files", subtitle: "Big files in your home folder. Size and age alone never make a file junk — nothing here is preselected.")
+            PageHeader(title: "Large & Old Files", subtitle: "Big files in your home folder\(app.externalVolumes.isEmpty ? "" : " and on external drives"). Size and age alone never make a file junk — nothing here is preselected.")
             HStack(spacing: Theme.Spacing.sm) {
                 Picker("Size", selection: $model.size) {
                     ForEach(LargeFilesModel.SizeFilter.allCases) { Text($0.title).tag($0) }
@@ -121,7 +124,17 @@ struct LargeFilesView: View {
                     ForEach(LargeFilesModel.AgeFilter.allCases) { Text($0.title).tag($0) }
                 }
                 .frame(width: 250)
-                Button(model.phase == .results ? "Search Again" : "Find Files") { model.start(engine: app.engine) }
+                if !app.externalVolumes.isEmpty {
+                    HStack(spacing: 4) {
+                        Toggle("Include external drives", isOn: $model.includeExternalDrives).toggleStyle(.checkbox)
+                        Text("Include external drives").onTapGesture { model.includeExternalDrives.toggle() }
+                            .accessibilityHidden(true)
+                    }
+                    .help(app.externalVolumes.map(\.name).joined(separator: ", "))
+                }
+                Button(model.phase == .results ? "Search Again" : "Find Files") {
+                    model.start(engine: app.engine, externalDrives: app.externalVolumes.map(\.mountPoint))
+                }
                     .buttonStyle(.brand)
                     .disabled(model.isBusy || app.engine == nil)
                 Spacer()

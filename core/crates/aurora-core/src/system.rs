@@ -61,6 +61,11 @@ pub struct VolumeStats {
     pub total: u64,
     pub available: u64,
     pub removable: bool,
+    /// Mounted read-only: it can be analysed but nothing on it can be moved to the Trash.
+    pub read_only: bool,
+    /// A local disk mounted in /Volumes (an external SSD, a second internal disk or a
+    /// disk image), as opposed to the startup disk or a network share.
+    pub external: bool,
 }
 
 #[derive(Debug, Clone, Serialize)]
@@ -186,17 +191,70 @@ impl SystemMonitor {
 }
 
 pub fn volumes() -> Vec<VolumeStats> {
+    volumes_in(Path::new("/Volumes"))
+}
+
+/// All mounted file systems; `external` is judged against `volumes_dir` (normally `/Volumes`).
+pub fn volumes_in(volumes_dir: &Path) -> Vec<VolumeStats> {
+    let mut seen = std::collections::HashSet::new();
     Disks::new_with_refreshed_list()
         .iter()
-        .map(|d| VolumeStats {
-            name: d.name().to_string_lossy().into_owned(),
-            mount_point: d.mount_point().to_string_lossy().into_owned(),
-            file_system: d.file_system().to_string_lossy().into_owned(),
-            total: d.total_space(),
-            available: d.available_space(),
-            removable: d.is_removable(),
+        .filter(|d| seen.insert(d.mount_point().to_path_buf()))
+        .map(|d| {
+            let mount = d.mount_point();
+            let (local, read_only) = mount_flags(mount).unwrap_or((false, false));
+            VolumeStats {
+                name: mount.file_name().map(|n| n.to_string_lossy().into_owned()).unwrap_or_else(|| d.name().to_string_lossy().into_owned()),
+                mount_point: mount.to_string_lossy().into_owned(),
+                file_system: d.file_system().to_string_lossy().into_owned(),
+                total: d.total_space(),
+                available: d.available_space(),
+                removable: d.is_removable(),
+                read_only,
+                external: is_other_disk_mount(mount, volumes_dir) && local,
+            }
         })
         .collect()
+}
+
+/// Local disks other than the startup disk: direct, visible children of `/Volumes`
+/// that are mount points. Network shares are left out (scanning them is slow and
+/// their space belongs to another machine).
+pub fn other_volumes(volumes_dir: &Path) -> Vec<VolumeStats> {
+    let mut v: Vec<_> = volumes_in(volumes_dir).into_iter().filter(|v| v.external).collect();
+    v.sort_by(|a, b| a.name.to_lowercase().cmp(&b.name.to_lowercase()));
+    v
+}
+
+fn is_other_disk_mount(mount: &Path, volumes_dir: &Path) -> bool {
+    mount.parent() == Some(volumes_dir)
+        && !mount.file_name().is_some_and(|n| n.to_string_lossy().starts_with('.'))
+        // `/Volumes/Macintosh HD` is a link back to the startup disk.
+        && !std::fs::symlink_metadata(mount).is_ok_and(|m| m.file_type().is_symlink())
+}
+
+/// (is a local file system, is mounted read-only)
+#[cfg(target_os = "macos")]
+fn mount_flags(path: &Path) -> Option<(bool, bool)> {
+    use std::os::unix::ffi::OsStrExt;
+    let c = std::ffi::CString::new(path.as_os_str().as_bytes()).ok()?;
+    let mut s: libc::statfs = unsafe { std::mem::zeroed() };
+    if unsafe { libc::statfs(c.as_ptr(), &mut s) } != 0 {
+        return None;
+    }
+    let flags = s.f_flags as u64;
+    Some((flags & libc::MNT_LOCAL as u64 != 0, flags & libc::MNT_RDONLY as u64 != 0))
+}
+
+#[cfg(not(target_os = "macos"))]
+fn mount_flags(path: &Path) -> Option<(bool, bool)> {
+    use std::os::unix::ffi::OsStrExt;
+    let c = std::ffi::CString::new(path.as_os_str().as_bytes()).ok()?;
+    let mut s: libc::statvfs = unsafe { std::mem::zeroed() };
+    if unsafe { libc::statvfs(c.as_ptr(), &mut s) } != 0 {
+        return None;
+    }
+    Some((true, s.f_flag & libc::ST_RDONLY != 0))
 }
 
 /// (total, available-to-user) bytes for the volume containing `path`, via statvfs.

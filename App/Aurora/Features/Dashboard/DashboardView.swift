@@ -14,7 +14,11 @@ struct DashboardView: View {
                 }
                 .padding(.horizontal, -Theme.Spacing.page)
 
-                StorageHero(volume: d.volume, analysis: app.storage.analysis)
+                // The hero describes the startup disk: only use an analysis that was not of another disk.
+                StorageHero(volume: d.volume, analysis: app.storage.root.hasPrefix("/Volumes/") ? nil : app.storage.analysis)
+                if !app.externalVolumes.isEmpty {
+                    ExternalDrivesPanel(drives: app.externalVolumes)
+                }
 
                 Grid(horizontalSpacing: Theme.Spacing.md, verticalSpacing: Theme.Spacing.md) {
                     GridRow {
@@ -87,6 +91,48 @@ struct StorageHero: View {
         let counted = segs.reduce(0) { $0 + $1.value }
         segs.append(.init(label: "Other", value: max(0, Double(v.used) - counted), color: Theme.Palette.series[6]))
         return segs
+    }
+}
+
+/// Capacity of each local disk besides the startup disk, with a shortcut to map it.
+struct ExternalDrivesPanel: View {
+    let drives: [VolumeInfo]
+    @Environment(AppModel.self) private var app
+
+    var body: some View {
+        Panel {
+            VStack(alignment: .leading, spacing: Theme.Spacing.md) {
+                SectionTitle(text: "External drives", detail: "\(drives.count) connected")
+                ForEach(drives, id: \.mountPoint) { v in
+                    let used = v.total - min(v.total, v.available)
+                    HStack(spacing: Theme.Spacing.md) {
+                        Image(systemName: v.removable ? "externaldrive.fill" : "internaldrive.fill")
+                            .font(.title2).foregroundStyle(.secondary).frame(width: 28)
+                        VStack(alignment: .leading, spacing: 4) {
+                            HStack {
+                                Text(v.name).font(Theme.Typography.body.weight(.semibold))
+                                if v.readOnly {
+                                    Text("Read-only").font(Theme.Typography.caption).foregroundStyle(.secondary)
+                                }
+                                Spacer()
+                                Text("\(Formatting.bytes(v.available)) available of \(Formatting.bytes(v.total))")
+                                    .font(Theme.Typography.caption).foregroundStyle(.secondary).monospacedDigit()
+                            }
+                            CapacityBar(segments: [.init(label: "Used", value: Double(used), color: Theme.Palette.violet)],
+                                        total: Double(max(v.total, 1)), height: 8)
+                        }
+                        Button("Analyze") {
+                            app.selection = .storage
+                            app.storage.analyze(engine: app.engine, root: v.mountPoint)
+                        }
+                        .disabled(app.storage.phase == .scanning)
+                    }
+                    .accessibilityElement(children: .combine)
+                }
+                Text("Items on external drives are never preselected. Anything moved to the Trash from a drive stays on that drive until the Trash is emptied.")
+                    .font(Theme.Typography.caption).foregroundStyle(.secondary)
+            }
+        }
     }
 }
 

@@ -89,7 +89,7 @@ struct DuplicatesView: View {
             case .idle:
                 VStack(spacing: Theme.Spacing.lg) {
                     Image(systemName: "doc.on.doc").font(.system(size: 44, weight: .light)).foregroundStyle(Theme.Palette.brandGradient)
-                    RootsEditor(roots: $model.roots)
+                    RootsEditor(roots: $model.roots, drives: app.externalVolumes)
                         .frame(maxWidth: 520)
                     Text("Files smaller than \(app.settings.duplicateMinSizeKB) KB, hidden files and the insides of app bundles and libraries are skipped. Change this in Scan Settings.")
                         .font(Theme.Typography.caption).foregroundStyle(.secondary).multilineTextAlignment(.center).frame(maxWidth: 460)
@@ -119,6 +119,7 @@ struct DuplicatesView: View {
 
 struct RootsEditor: View {
     @Binding var roots: [String]
+    var drives: [VolumeInfo] = []
 
     var body: some View {
         VStack(alignment: .leading, spacing: Theme.Spacing.xs) {
@@ -132,8 +133,19 @@ struct RootsEditor: View {
                         .buttonStyle(.borderless).accessibilityLabel("Remove \(r)")
                 }
             }
-            Button("Add Folder…") {
-                roots.append(contentsOf: FolderAccess.chooseFolders(message: "Choose folders to search").map(\.path).filter { !roots.contains($0) })
+            HStack {
+                Button("Add Folder…") {
+                    roots.append(contentsOf: FolderAccess.chooseFolders(message: "Choose folders to search").map(\.path).filter { !roots.contains($0) })
+                }
+                let missing = drives.filter { !roots.contains($0.mountPoint) }
+                if !missing.isEmpty {
+                    Menu("Add External Drive") {
+                        ForEach(missing, id: \.mountPoint) { v in
+                            Button(v.name) { roots.append(v.mountPoint) }
+                        }
+                    }
+                    .fixedSize()
+                }
             }
         }
         .padding(Theme.Spacing.md)

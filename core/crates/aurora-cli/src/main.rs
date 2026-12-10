@@ -12,6 +12,7 @@
 //!   aurora startup [--home DIR]
 //!   aurora check PATH...          (safety verdict for paths)
 //!   aurora sample                 (one system metrics sample)
+//!   aurora volumes                (mounted disks; which count as external)
 //!   aurora bench DIR [--files N]  (generate a synthetic tree in DIR and time scans)
 
 use aurora_core::explain::format_bytes;
@@ -155,9 +156,15 @@ fn main() {
             let s = m.sample(10);
             println!("{}", serde_json::to_string_pretty(&s).unwrap());
         }
+        "volumes" => {
+            for v in system::volumes() {
+                println!("{:>10} free of {:>10}  {:<8} {}{}{}  {}", format_bytes(v.available), format_bytes(v.total), v.file_system,
+                    if v.external { "[external]" } else { "" }, if v.read_only { "[read-only]" } else { "" }, if v.removable { "[removable]" } else { "" }, v.mount_point);
+            }
+        }
         "bench" => bench(&a),
         _ => {
-            eprintln!("aurora — read-only diagnostics for the AURORA engine\n\ncommands: scan, dev, dupes, analyze, large, apps, startup, check, sample, bench\nNothing is ever moved or deleted by this tool.");
+            eprintln!("aurora — read-only diagnostics for the AURORA engine\n\ncommands: scan, dev, dupes, analyze, large, apps, startup, check, sample, volumes, bench\nNothing is ever moved or deleted by this tool.");
         }
     }
 }

@@ -799,12 +799,25 @@ pub struct VolumeInfo {
     pub total: u64,
     pub available: u64,
     pub removable: bool,
+    pub read_only: bool,
+    /// A local disk in /Volumes other than the startup disk (e.g. an external SSD).
+    pub external: bool,
+}
+
+impl From<ac::system::VolumeStats> for VolumeInfo {
+    fn from(v: ac::system::VolumeStats) -> Self {
+        VolumeInfo { name: v.name, mount_point: v.mount_point, file_system: v.file_system, total: v.total, available: v.available, removable: v.removable, read_only: v.read_only, external: v.external }
+    }
 }
 
 #[derive(uniffi::Record)]
 pub struct TrashSummary {
+    /// Totals across your Trash and the Trash folders on other disks.
     pub item_count: u64,
     pub size: SizeInfo,
+    /// The part of the totals that sits in the Trash on other disks.
+    pub other_disks_item_count: u64,
+    pub other_disks_size: SizeInfo,
 }
 
 // MARK: - Engine
@@ -840,6 +853,23 @@ impl AuroraEngine {
         }
         p
     }
+
+    /// Conventional project folders at the top level of other local disks
+    /// (e.g. `/Volumes/SSD/Projects`). Whole disks are not searched by default.
+    fn external_project_roots(&self) -> Vec<PathBuf> {
+        const NAMES: [&str; 13] = ["Projects", "projects", "Developer", "Code", "code", "src", "dev", "repos", "git", "GitHub", "workspace", "Work", "Sites"];
+        let mut roots = Vec::new();
+        for v in ac::system::other_volumes(&self.layout.expand("/Volumes")) {
+            for n in NAMES {
+                let p = Path::new(&v.mount_point).join(n);
+                // Case-insensitive disks would list "Projects" and "projects" twice.
+                if p.is_dir() && !roots.iter().any(|r: &PathBuf| r.to_string_lossy().eq_ignore_ascii_case(&p.to_string_lossy())) {
+                    roots.push(p);
+                }
+            }
+        }
+        roots
+    }
 }
 
 #[uniffi::export]
@@ -868,6 +898,7 @@ impl AuroraEngine {
                     ac::safety::MatchKind::Subtree => s(&r.path),
                     ac::safety::MatchKind::ChildPrefix(p) => format!("{}/{}*", s(&r.path), p),
                     ac::safety::MatchKind::AnyWithExtension(e) => format!("Any .{e}"),
+                    ac::safety::MatchKind::OnEveryVolume(n) => format!("{}/<any disk>/{n}", s(&r.path)),
                 },
                 description: r.reason.clone(),
             })
@@ -889,7 +920,18 @@ impl AuroraEngine {
     pub fn smart_scan(&self, cancel: Arc<CancelToken>, progress: Arc<ProgressTracker>) -> R<ScanReport> {
         let rules = ac::rules::builtin_rules(&self.layout, self.temp_dir.as_deref());
         let policy = self.policy.read().unwrap().clone();
-        let r = ac::rules::scan(&policy, &rules, &cancel.0, Some(&progress.0))?;
+        let mut r = ac::rules::scan(&policy, &rules, &cancel.0, Some(&progress.0))?;
+        // Build products in project folders on other disks (e.g. an external SSD).
+        // The policy keeps everything on those disks at Review: never preselected.
+        let external = self.external_project_roots();
+        if !external.is_empty() {
+            let dev = ac::devclean::scan(&policy, &ac::devclean::DevScanOptions { roots: external, max_depth: 8 }, &cancel.0, Some(&progress.0))?;
+            let mut items = std::mem::take(&mut r.items);
+            items.extend(dev.items);
+            let mut inaccessible = std::mem::take(&mut r.inaccessible_locations);
+            inaccessible.extend(dev.inaccessible_locations);
+            r = ac::ScanReport::from_items(items, inaccessible, r.duration_ms + dev.duration_ms, false);
+        }
         let _ = self.history.record_scan("smart-scan", r.items.len() as u64, r.estimated_reclaimable_bytes, r.duration_ms);
         Ok(r.into())
     }
@@ -910,8 +952,14 @@ impl AuroraEngine {
             .iter()
             .map(|t| self.layout.expand(t))
             .filter(|p| p.is_dir())
+            .chain(self.external_project_roots())
             .map(|p| s(&p))
             .collect()
+    }
+
+    /// Local disks other than the startup disk, such as external SSDs.
+    pub fn external_volumes(&self) -> Vec<VolumeInfo> {
+        ac::system::other_volumes(&self.layout.expand("/Volumes")).into_iter().map(Into::into).collect()
     }
 
     pub fn developer_scan(&self, roots: Vec<String>, cancel: Arc<CancelToken>, progress: Arc<ProgressTracker>) -> R<ScanReport> {
@@ -1037,12 +1085,28 @@ impl AuroraEngine {
     }
 
     pub fn trash_summary(&self) -> TrashSummary {
-        let dir = self.layout.expand("~/.Trash");
-        let count = std::fs::read_dir(&dir).map(|rd| rd.flatten().filter(|e| e.file_name() != ".DS_Store").count()).unwrap_or(0);
-        let c = ac::CancellationToken::new();
-        let ctx = ac::walk::WalkContext::new(&c, None);
-        let size = ac::walk::measure(&dir, &Default::default(), &ctx, &ac::walk::NoopVisitor).map(|n| n.size).unwrap_or_default();
-        TrashSummary { item_count: count as u64, size: size.into() }
+        let measure = |dir: &std::path::Path| -> (u64, ac::SizeInfo) {
+            let count = std::fs::read_dir(dir).map(|rd| rd.flatten().filter(|e| e.file_name() != ".DS_Store").count()).unwrap_or(0);
+            let c = ac::CancellationToken::new();
+            let ctx = ac::walk::WalkContext::new(&c, None);
+            let size = ac::walk::measure(dir, &Default::default(), &ctx, &ac::walk::NoopVisitor).map(|n| n.size).unwrap_or_default();
+            (count as u64, size)
+        };
+        let (home_count, home_size) = measure(&self.layout.expand("~/.Trash"));
+        // Items trashed from another disk stay on that disk, in /Volumes/<disk>/.Trashes/<uid>.
+        use std::os::unix::fs::MetadataExt;
+        let mut other_count = 0;
+        let mut other = ac::SizeInfo::default();
+        if let Ok(uid) = std::fs::metadata(&self.layout.home).map(|m| m.uid()) {
+            for v in ac::system::other_volumes(&self.layout.expand("/Volumes")) {
+                let (c, sz) = measure(&std::path::Path::new(&v.mount_point).join(".Trashes").join(uid.to_string()));
+                other_count += c;
+                other.add(&sz);
+            }
+        }
+        let mut total = home_size;
+        total.add(&other);
+        TrashSummary { item_count: home_count + other_count, size: total.into(), other_disks_item_count: other_count, other_disks_size: other.into() }
     }
 
     // Cleanup & history
@@ -1187,9 +1251,6 @@ impl AuroraEngine {
     }
 
     pub fn volumes(&self) -> Vec<VolumeInfo> {
-        ac::system::volumes()
-            .into_iter()
-            .map(|v| VolumeInfo { name: v.name, mount_point: v.mount_point, file_system: v.file_system, total: v.total, available: v.available, removable: v.removable })
-            .collect()
+        ac::system::volumes().into_iter().map(Into::into).collect()
     }
 }

@@ -14,6 +14,15 @@ struct StorageIntelligenceView: View {
                     if !FolderAccess.isSandboxed {
                         Button("Entire Data Volume") { model.analyze(engine: app.engine, root: StorageModel.dataVolumeRoot) }
                     }
+                    if !app.externalVolumes.isEmpty {
+                        Section("External Drives") {
+                            ForEach(app.externalVolumes, id: \.mountPoint) { v in
+                                Button("\(v.name) (\(Formatting.bytes(v.total - min(v.total, v.available))) used)") {
+                                    model.analyze(engine: app.engine, root: v.mountPoint)
+                                }
+                            }
+                        }
+                    }
                     Button("Choose Folder…") {
                         if let url = FolderAccess.chooseFolders(message: "Choose a folder to analyze").first {
                             model.analyze(engine: app.engine, root: url.path)

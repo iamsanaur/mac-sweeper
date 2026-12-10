@@ -13,7 +13,7 @@ struct SmartScanView: View {
         default:
             ScanModuleView(model: model, descriptor: ModuleDescriptor(
                 title: "Smart Scan",
-                subtitle: "Caches, logs, developer data, installers and leftovers across your home folder — each with an explanation.",
+                subtitle: "Caches, logs, developer data, installers and leftovers across your home folder, plus build products in project folders on external drives — each with an explanation.",
                 symbol: "sparkle.magnifyingglass", scanButton: "Start Smart Scan",
                 emptyTitle: "Nothing to clean", emptyDetail: "AURORA found no cleanup candidates."
             )) {
@@ -40,7 +40,7 @@ struct SmartScanHero: View {
             }
             VStack(spacing: Theme.Spacing.xs) {
                 Text("Smart Scan").font(Theme.Typography.pageTitle)
-                Text("A read-only pass over caches, logs, developer data, old installers and app leftovers. You review everything before anything moves, and nothing is ever deleted permanently.")
+                Text("A read-only pass over caches, logs, developer data, old installers and app leftovers\(app.externalVolumes.isEmpty ? "" : ", plus build products in project folders on \(app.externalVolumes.map(\.name).joined(separator: ", "))"). You review everything before anything moves, and nothing is ever deleted permanently.")
                     .font(Theme.Typography.body).foregroundStyle(.secondary).multilineTextAlignment(.center).frame(maxWidth: 480)
             }
             Button("Start Smart Scan") { app.smartScan.start(engine: app.engine) }

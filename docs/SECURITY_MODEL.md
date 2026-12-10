@@ -41,11 +41,29 @@ The effective risk is the maximum of the rule's proposal and every policy opinio
 - **Unclean paths.** Relative paths, or paths containing `.`, `..` or `//`, are rejected outright.
 - **AURORA's own data.** The history database directory is registered as protected when the engine starts.
 
+## External drives
+
+Local disks mounted in `/Volumes` (external SSDs, second internal disks) are
+included in Smart Scan (build products in project folders such as
+`/Volumes/<disk>/Projects`), Developer Cleanup, Large & Old Files, Duplicates,
+Storage Intelligence, the Dashboard and the Trash total. Network shares are not.
+
+- The top level of every disk, and any mount point wherever it is mounted, is Red.
+- macOS housekeeping at the top of every disk is Red: `.Spotlight-V100`, `.fseventsd`,
+  `.DocumentRevisions-V100`, `.TemporaryItems`, `.Trashes`, `.MobileBackups`,
+  `Backups.backupdb`, `.timemachine`, installer sandboxes, and any `.backupbundle`.
+- Everything else on another disk is at least Yellow: never preselected; the user
+  must choose each item.
+- Items trashed from a disk stay on that disk (`/Volumes/<disk>/.Trashes/<uid>`) until
+  the Trash is emptied; the Trash screen reports that share separately.
+- Drive discovery is relative to the engine's configured root, so tests that use a
+  fake root never see the real `/Volumes`.
+
 ## Yellow floors
 
 Items inside `~/Documents`, `~/Desktop`, `~/Downloads`, `~/Pictures`, `~/Movies`,
 `~/Music`, `~/Public`, `~/Library/Application Support`, `~/Library/Containers`,
-`/Applications`, `~/Applications` and `/Users/Shared` are at least Yellow,
+`/Applications`, `~/Applications`, `/Users/Shared` and other disks in `/Volumes` are at least Yellow,
 whatever rule proposed them.
 
 ## Time-of-check to time-of-use

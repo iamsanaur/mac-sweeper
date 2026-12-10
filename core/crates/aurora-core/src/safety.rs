@@ -30,6 +30,9 @@ pub enum MatchKind {
     ChildPrefix(&'static str),
     /// Any path component with this extension (e.g. a Photos library) and everything inside it.
     AnyWithExtension(&'static str),
+    /// An item with this name at the top level of any volume mounted in `path`
+    /// (`/Volumes/<disk>/<name>`), and everything inside it.
+    OnEveryVolume(&'static str),
 }
 
 #[derive(Debug, Clone, Serialize)]
@@ -55,6 +58,10 @@ impl ProtectedRule {
                     .extension()
                     .is_some_and(|e| e.to_string_lossy().eq_ignore_ascii_case(ext))
             }),
+            MatchKind::OnEveryVolume(name) => match p.strip_prefix(&self.path) {
+                Ok(rest) => rest.components().nth(1).is_some_and(|c| c.as_os_str().to_string_lossy().eq_ignore_ascii_case(name)),
+                Err(_) => false,
+            },
         }
     }
 
@@ -62,7 +69,8 @@ impl ProtectedRule {
     fn is_inside(&self, p: &Path) -> bool {
         match self.kind {
             MatchKind::Subtree | MatchKind::ChildPrefix(_) => self.path.starts_with(p) && self.path != p,
-            MatchKind::AnyWithExtension(_) => false, // checked by content scan where relevant
+            // Checked by content scan where relevant; volume roots are Red on their own.
+            MatchKind::AnyWithExtension(_) | MatchKind::OnEveryVolume(_) => false,
         }
     }
 }
@@ -76,6 +84,8 @@ pub struct SafetyPolicy {
     /// Locations whose contents are personal data: at least Yellow.
     personal: Vec<PathBuf>,
     user_exclusions: Vec<PathBuf>,
+    /// Where other disks are mounted (`/Volumes`).
+    volumes: PathBuf,
 }
 
 impl SafetyPolicy {
@@ -84,6 +94,8 @@ impl SafetyPolicy {
         let sub = |t: &str, reason: &str| ProtectedRule { path: l.expand(t), kind: MatchKind::Subtree, reason: reason.into() };
         let pre = |t: &str, p: &'static str, reason: &str| ProtectedRule { path: l.expand(t), kind: MatchKind::ChildPrefix(p), reason: reason.into() };
         let ext = |e: &'static str, reason: &str| ProtectedRule { path: PathBuf::new(), kind: MatchKind::AnyWithExtension(e), reason: reason.into() };
+        let vol = |n: &'static str, reason: &str| ProtectedRule { path: l.expand("/Volumes"), kind: MatchKind::OnEveryVolume(n), reason: reason.into() };
+        let managed = "Managed by macOS on this disk (indexing, file-system events or versions). macOS maintains it itself.";
         let os = "Part of macOS. Modifying it could make the system unstable, and System Integrity Protection guards it.";
         let protected = vec![
             sub("/System", os),
@@ -129,6 +141,18 @@ impl SafetyPolicy {
             ext("tvlibrary", "A TV library."),
             ext("imovielibrary", "An iMovie library."),
             ext("keychain-db", "A keychain."),
+            ext("backupbundle", "A Time Machine backup. Manage backups in Time Machine settings."),
+            // Housekeeping folders macOS keeps at the top level of every disk.
+            vol(".Spotlight-V100", managed),
+            vol(".fseventsd", managed),
+            vol(".DocumentRevisions-V100", managed),
+            vol(".TemporaryItems", managed),
+            vol(".PKInstallSandboxManager", managed),
+            vol(".PKInstallSandboxManager-SystemSoftware", managed),
+            vol(".Trashes", "This disk's Trash. Items in it are emptied with the Trash, never by AURORA."),
+            vol(".MobileBackups", "Time Machine data. Manage backups in Time Machine settings."),
+            vol("Backups.backupdb", "A Time Machine backup. Manage backups in Time Machine settings."),
+            vol(".timemachine", "Time Machine data. Manage backups in Time Machine settings."),
         ];
         let containers = [
             "/", "/Applications", "/Library", "/Library/Caches", "/Library/Logs", "/Users", "/Volumes",
@@ -146,11 +170,14 @@ impl SafetyPolicy {
         .map(|t| l.expand(t))
         .collect();
         let personal = ["~/Documents", "~/Desktop", "~/Downloads", "~/Pictures", "~/Movies", "~/Music", "~/Public",
-            "~/Library/Application Support", "~/Library/Containers", "/Applications", "~/Applications", "/Users/Shared"]
+            "~/Library/Application Support", "~/Library/Containers", "/Applications", "~/Applications", "/Users/Shared",
+            // Other disks hold whatever you put there; nothing on them is assumed to be junk.
+            "/Volumes"]
             .iter()
             .map(|t| l.expand(t))
             .collect();
-        Self { layout, protected, containers, personal, user_exclusions: Vec::new() }
+        let volumes = layout.expand("/Volumes");
+        Self { layout, protected, containers, personal, user_exclusions: Vec::new(), volumes }
     }
 
     pub fn layout(&self) -> &Layout {
@@ -194,6 +221,10 @@ impl SafetyPolicy {
         }
         if self.encloses_protected_location(p) {
             reasons.push("Contains your home folder or other locations macOS and your apps require.".into());
+            risk = Risk::Red;
+        }
+        if p.parent() == Some(self.volumes.as_path()) {
+            reasons.push("The top level of a disk. Only items inside it can be cleaned.".into());
             risk = Risk::Red;
         }
         if self.containers.iter().any(|c| c == p) {
@@ -268,7 +299,20 @@ impl SafetyPolicy {
                 reasons.push("This is a symbolic link; only the link itself would be moved, not what it points to.".into());
                 risk = risk.max(Risk::Yellow);
             }
-            Ok(_) => {}
+            Ok(md) => {
+                // A mount point (a different device from its parent folder) is the top of
+                // another disk, wherever it is mounted.
+                use std::os::unix::fs::MetadataExt;
+                if let Some(parent) = path.parent() {
+                    if std::fs::metadata(parent).is_ok_and(|pm| pm.dev() != md.dev()) {
+                        let r = "The top level of a disk. Only items inside it can be cleaned.";
+                        if !reasons.iter().any(|x| x == r) {
+                            reasons.push(r.into());
+                        }
+                        risk = Risk::Red;
+                    }
+                }
+            }
             Err(_) => {
                 reasons.push("Item no longer exists or cannot be accessed.".into());
                 return SafetyVerdict { risk: risk.max(Risk::Yellow), eligible: false, preselect: false, reasons };
@@ -408,5 +452,40 @@ mod tests {
         let (_t, p) = setup();
         let v = p.evaluate(&p.layout().expand("~/Library/Caches/gone"), Risk::Green);
         assert!(!v.eligible);
+    }
+
+    #[test]
+    fn external_volumes_are_protected_and_reviewed() {
+        let (_t, p) = setup();
+        let mk = |rel: &str| {
+            let path = p.layout().expand(rel);
+            fs::create_dir_all(&path).unwrap();
+            path
+        };
+        // The disk itself and macOS housekeeping on it are never cleanable.
+        for rel in ["/Volumes/Backup SSD", "/Volumes/Backup SSD/.Spotlight-V100", "/Volumes/Backup SSD/.fseventsd/0001",
+                    "/Volumes/Backup SSD/.Trashes/501/old.mov", "/Volumes/Backup SSD/Backups.backupdb/Mac",
+                    "/Volumes/Backup SSD/.DocumentRevisions-V100", "/Volumes/Backup SSD/Old.backupbundle"] {
+            let v = p.evaluate(&mk(rel), Risk::Green);
+            assert_eq!(v.risk, Risk::Red, "{rel}: {:?}", v.reasons);
+            assert!(!v.eligible, "{rel}");
+        }
+        // Ordinary content is at least Yellow: never preselected, needs an explicit choice.
+        for rel in ["/Volumes/Backup SSD/Projects/app/node_modules", "/Volumes/Backup SSD/Movies/big.mov"] {
+            let v = p.evaluate(&mk(rel), Risk::Green);
+            assert_eq!(v.risk, Risk::Yellow, "{rel}: {:?}", v.reasons);
+            assert!(v.eligible && !v.preselect, "{rel}");
+        }
+        // Enclosing folders of the disk stay Red.
+        assert_eq!(p.evaluate(&p.layout().expand("/Volumes"), Risk::Green).risk, Risk::Red);
+    }
+
+    #[test]
+    fn similarly_named_folders_deeper_down_are_not_volume_housekeeping() {
+        let (_t, p) = setup();
+        let path = p.layout().expand("/Volumes/SSD/Projects/.Trashes");
+        fs::create_dir_all(&path).unwrap();
+        // Only the top level of a disk is housekeeping; deeper copies are ordinary (Yellow) content.
+        assert_eq!(p.evaluate(&path, Risk::Green).risk, Risk::Yellow);
     }
 }
