@@ -39,7 +39,6 @@ targets:
         LSApplicationCategoryType: public.app-category.utilities
         LSMinimumSystemVersion: "14.0"
         NSHumanReadableCopyright: "© 2026 AURORA"
-        NSAppleEventsUsageDescription: "AURORA does not send Apple Events."
     entitlements:
       path: Aurora/Resources/Aurora-Direct.entitlements
       properties:

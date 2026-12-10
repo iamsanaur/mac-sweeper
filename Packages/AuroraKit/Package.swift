@@ -4,15 +4,22 @@ import PackageDescription
 // The Rust engine (core/) is compiled by scripts/build-core.sh, which also
 // generates Sources/AuroraFFI/aurora_ffi.swift with UniFFI.
 //
-// macOS: links build/AuroraCoreFFI.xcframework (universal static library).
+// macOS: links Frameworks/AuroraCoreFFI.xcframework (universal static library).
 // Linux: links core/target/release/libaurora_ffi.so so the Swift layer can be
 //        compiled and tested without a Mac.
 
 let repoRoot = Context.packageDirectory + "/../.."
 
 #if os(macOS)
-let ffiTarget: Target = .binaryTarget(name: "aurora_ffiFFI", path: "../../build/AuroraCoreFFI.xcframework")
-let ffiLinker: [LinkerSetting] = []
+let ffiTarget: Target = .binaryTarget(name: "aurora_ffiFFI", path: "Frameworks/AuroraCoreFFI.xcframework")
+// A static Rust library does not carry its native link requirements; these
+// are the ones `cargo rustc -- --print native-static-libs` reports (sysinfo).
+let ffiLinker: [LinkerSetting] = [
+    .linkedFramework("CoreFoundation"),
+    .linkedFramework("IOKit"),
+    .linkedFramework("SystemConfiguration"),
+    .linkedLibrary("iconv"),
+]
 #else
 let ffiTarget: Target = .systemLibrary(name: "aurora_ffiFFI", path: "Sources/aurora_ffiFFI")
 let ffiLinker: [LinkerSetting] = [

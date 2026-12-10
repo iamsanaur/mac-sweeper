@@ -4,7 +4,7 @@
 #   scripts/build-core.sh            # release build for this machine
 #   scripts/build-core.sh --debug    # debug build (Linux dev only)
 #
-# On macOS this produces build/AuroraCoreFFI.xcframework containing a
+# On macOS this produces Packages/AuroraKit/Frameworks/AuroraCoreFFI.xcframework containing a
 # universal (arm64 + x86_64) static library, which Packages/AuroraKit links.
 # On Linux it produces core/target/release/libaurora_ffi.so for Swift tests.
 set -euo pipefail
@@ -44,7 +44,9 @@ cp "$GEN/aurora_ffiFFI.h" "$KIT/Sources/aurora_ffiFFI/aurora_ffiFFI.h"
 if [[ "$(uname)" == "Darwin" ]]; then
   UNIVERSAL="$ROOT/build/universal"
   HEADERS="$ROOT/build/headers"
-  rm -rf "$UNIVERSAL" "$HEADERS" "$ROOT/build/AuroraCoreFFI.xcframework"
+  XCF="$KIT/Frameworks/AuroraCoreFFI.xcframework"
+  rm -rf "$UNIVERSAL" "$HEADERS" "$XCF"
+  mkdir -p "$KIT/Frameworks"
   mkdir -p "$UNIVERSAL" "$HEADERS"
   lipo -create \
     "$CORE/target/aarch64-apple-darwin/$PROFILE/libaurora_ffi.a" \
@@ -59,7 +61,9 @@ module aurora_ffiFFI {
 MAP
   xcodebuild -create-xcframework \
     -library "$UNIVERSAL/libaurora_ffi.a" -headers "$HEADERS" \
-    -output "$ROOT/build/AuroraCoreFFI.xcframework"
-  echo "Built $ROOT/build/AuroraCoreFFI.xcframework"
+    -output "$XCF"
+  echo "Built $XCF"
+  echo "Native libraries required by the static library:"
+  cargo rustc -q -p aurora-ffi --lib "${CARGO_FLAGS[@]}" --target aarch64-apple-darwin --crate-type staticlib -- --print native-static-libs 2>&1 | grep native-static-libs || true
 fi
 echo "Swift bindings written to $KIT/Sources/AuroraFFI/aurora_ffi.swift"

@@ -12,3 +12,4 @@ build/
 Packages/AuroraKit/Sources/AuroraFFI/aurora_ffi.swift
 Packages/AuroraKit/Sources/aurora_ffiFFI/aurora_ffiFFI.h
 .DS_Store
+Packages/AuroraKit/Frameworks/

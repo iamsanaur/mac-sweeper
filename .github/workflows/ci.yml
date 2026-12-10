@@ -1,0 +1,86 @@
+name: CI
+
+on:
+  push:
+    branches: ["**"]
+  pull_request:
+  workflow_dispatch:
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  rust:
+    name: Rust engine (${{ matrix.os }})
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-latest, macos-latest]
+    runs-on: ${{ matrix.os }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: dtolnay/rust-toolchain@stable
+        with:
+          components: clippy
+      - uses: Swatinem/rust-cache@v2
+        with:
+          workspaces: core
+      - name: Test
+        working-directory: core
+        run: cargo test --workspace
+      - name: Clippy
+        working-directory: core
+        run: cargo clippy --workspace -- -D clippy::correctness
+      - name: Benchmark (synthetic tree, 100k files)
+        working-directory: core
+        run: |
+          cargo build --release -p aurora-cli
+          ./target/release/aurora bench "$RUNNER_TEMP/aurora-bench" --files 100000
+
+  macos-app:
+    name: AuroraKit + macOS app
+    runs-on: macos-15
+    steps:
+      - uses: actions/checkout@v4
+      - uses: dtolnay/rust-toolchain@stable
+        with:
+          targets: aarch64-apple-darwin,x86_64-apple-darwin
+      - uses: Swatinem/rust-cache@v2
+        with:
+          workspaces: core
+      - name: Select Xcode
+        run: |
+          ls /Applications | grep Xcode || true
+          sudo xcode-select -s "$(ls -d /Applications/Xcode_16*.app | sort -V | tail -1)"
+          xcodebuild -version
+      - name: Build Rust core and xcframework
+        run: scripts/build-core.sh
+      - name: AuroraKit tests
+        working-directory: Packages/AuroraKit
+        run: swift test
+      - name: Generate Xcode project
+        run: |
+          brew install xcodegen
+          cd App && xcodegen
+      - name: Build Aurora (Direct)
+        run: |
+          set -o pipefail
+          xcodebuild -project App/Aurora.xcodeproj -scheme Aurora -configuration Debug \
+            -destination 'platform=macOS' -derivedDataPath build/DerivedData \
+            CODE_SIGNING_ALLOWED=NO build 2>&1 | tee build/xcodebuild-direct.log | grep -E "error:|warning:|BUILD" || true
+          grep -q "BUILD SUCCEEDED" build/xcodebuild-direct.log
+      - name: Build Aurora (App Store variant)
+        run: |
+          set -o pipefail
+          xcodebuild -project App/Aurora.xcodeproj -scheme AuroraAppStore -configuration Debug \
+            -destination 'platform=macOS' -derivedDataPath build/DerivedData \
+            CODE_SIGNING_ALLOWED=NO build 2>&1 | tee build/xcodebuild-appstore.log | grep -E "error:|warning:|BUILD" || true
+          grep -q "BUILD SUCCEEDED" build/xcodebuild-appstore.log
+      - name: Upload build logs
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: xcodebuild-logs
+          path: build/*.log
+          if-no-files-found: ignore
