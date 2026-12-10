@@ -38,6 +38,7 @@ cargo run -q -p aurora-ffi --bin uniffi-bindgen -- generate \
   --library "$LIB_FOR_BINDGEN" --language swift --out-dir "$GEN" 2>/dev/null \
   || cargo run -q -p aurora-ffi --bin uniffi-bindgen -- generate --library "$LIB_FOR_BINDGEN" --language swift --out-dir "$GEN"
 
+mkdir -p "$KIT/Sources/AuroraFFI" "$KIT/Sources/aurora_ffiFFI"
 cp "$GEN/aurora_ffi.swift" "$KIT/Sources/AuroraFFI/aurora_ffi.swift"
 cp "$GEN/aurora_ffiFFI.h" "$KIT/Sources/aurora_ffiFFI/aurora_ffiFFI.h"
 

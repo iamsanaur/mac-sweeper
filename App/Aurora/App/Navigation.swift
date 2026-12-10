@@ -114,6 +114,10 @@ struct RootView: View {
                 }
             }
         }
+        // Full Disk Access is changed in System Settings; re-check whenever the user comes back.
+        .onReceive(NotificationCenter.default.publisher(for: NSApplication.didBecomeActiveNotification)) { _ in
+            model.refreshPermissions()
+        }
         .alert("AURORA couldn't start its engine", isPresented: .constant(model.engineError != nil)) {
             Button("Quit") { NSApplication.shared.terminate(nil) }
         } message: {
