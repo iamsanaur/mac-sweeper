@@ -36,6 +36,8 @@ targets:
       properties:
         CFBundleDisplayName: AURORA
         CFBundleName: AURORA
+        CFBundleShortVersionString: $(MARKETING_VERSION)
+        CFBundleVersion: $(CURRENT_PROJECT_VERSION)
         LSApplicationCategoryType: public.app-category.utilities
         LSMinimumSystemVersion: "14.0"
         NSHumanReadableCopyright: "© 2026 AURORA"
@@ -66,6 +68,8 @@ targets:
       properties:
         CFBundleDisplayName: AURORA
         CFBundleName: AURORA
+        CFBundleShortVersionString: $(MARKETING_VERSION)
+        CFBundleVersion: $(CURRENT_PROJECT_VERSION)
         LSApplicationCategoryType: public.app-category.utilities
         LSMinimumSystemVersion: "14.0"
         NSHumanReadableCopyright: "© 2026 AURORA"

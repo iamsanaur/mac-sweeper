@@ -8,7 +8,7 @@
 | AuroraKit | Implemented; integration tests against the real engine (Linux and macOS CI) |
 | SwiftUI app | Implemented; both variants compile warning-free in CI (Xcode 16.4) and the Direct build passes a launch smoke test. **Not yet exercised interactively**: the manual test plan in [TESTING.md](TESTING.md) is outstanding. |
 | App Store variant | Compiles in CI; the sandbox folder-grant flow is untested on a real Mac |
-| Signing and notarization | Not set up (needs a Developer ID) |
+| Signing and notarization | v0.1.0 is published ad-hoc signed (not notarized); Developer ID signing and notarization need an Apple Developer ID |
 
 ## Known limitations
 
