@@ -181,14 +181,15 @@ struct DuplicateResults: View {
                                 .tag(g.contentHash)
                             }
                         }
-                        .frame(minWidth: 280, idealWidth: 340)
+                        .frame(minWidth: 280, idealWidth: 340, maxHeight: .infinity)
                         if let g = sel.groups.first(where: { $0.contentHash == model.focusedGroup }) {
                             DuplicateGroupDetail(model: model, group: g)
-                                .frame(minWidth: 380)
+                                .frame(minWidth: 380, maxHeight: .infinity)
                         } else {
                             ContentUnavailableView("Select a group", systemImage: "doc.on.doc")
                         }
                     }
+                    .frame(maxWidth: .infinity, maxHeight: .infinity)
                 }
                 HStack {
                     Text("\(sel.selected.count) copies selected · \(Formatting.bytes(sel.selectedBytes))").monospacedDigit()

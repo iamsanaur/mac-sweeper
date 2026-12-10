@@ -110,7 +110,7 @@ struct RootView: View {
                         .navigationSplitViewColumnWidth(min: Theme.Layout.sidebarMin, ideal: 230, max: 280)
                 } detail: {
                     DetailView(item: model.selection ?? .dashboard)
-                        .frame(minWidth: 560, maxWidth: .infinity, maxHeight: .infinity)
+                        .frame(minWidth: 560, maxWidth: .infinity, maxHeight: .infinity, alignment: .top)
                         .background(Theme.Palette.canvas)
                 }
             }

@@ -135,10 +135,11 @@ struct UninstallerView: View {
                         }
                     }
                 }
-                .frame(minWidth: 300, idealWidth: 340)
+                .frame(minWidth: 300, idealWidth: 340, maxHeight: .infinity)
                 UninstallDetail(model: model)
-                    .frame(minWidth: 420)
+                    .frame(minWidth: 420, maxHeight: .infinity)
             }
+            .frame(maxWidth: .infinity, maxHeight: .infinity)
         }
         .onAppear { if model.apps.isEmpty { model.load(engine: app.engine) } }
         .onChange(of: model.focused) { model.loadPreview(engine: app.engine) }

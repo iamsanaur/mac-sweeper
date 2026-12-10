@@ -68,10 +68,11 @@ struct HistoryView: View {
                             .tag(t.id)
                         }
                     }
-                    .frame(minWidth: 260, idealWidth: 300)
+                    .frame(minWidth: 260, idealWidth: 300, maxHeight: .infinity)
                     TransactionDetail(model: model)
-                        .frame(minWidth: 440)
+                        .frame(minWidth: 440, maxHeight: .infinity)
                 }
+                .frame(maxWidth: .infinity, maxHeight: .infinity)
             }
         }
         .onAppear { model.refresh(engine: app.engine) }
