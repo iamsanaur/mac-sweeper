@@ -36,15 +36,15 @@ final class AppModel {
 
     init() {
         var engine: AuroraEngine?
-        var error: String?
+        var startupError: String?
         do {
             engine = try EngineFactory.makeEngine(exclusions: UserDefaults.standard.stringArray(forKey: "exclusions") ?? [])
         } catch {
             engine = nil
-            error = "The history database could not be opened (\(error.localizedDescription)). Check that \(EngineFactory.applicationSupportDirectory.path) is writable."
+            startupError = "The history database could not be opened (\(error.localizedDescription)). Check that \(EngineFactory.applicationSupportDirectory.path) is writable."
         }
         self.engine = engine
-        self.engineError = error
+        self.engineError = startupError
 
         smartScan = ScanModuleModel(kind: "smart-scan", title: "Smart Scan") { engine, h in
             try engine.smartScan(cancel: h.cancel, progress: h.progress)
