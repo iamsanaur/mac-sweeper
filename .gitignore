@@ -10,6 +10,5 @@ App/Aurora.xcodeproj/
 # Generated FFI artifacts (produced by scripts/build-core.sh)
 build/
 Packages/AuroraKit/Sources/AuroraFFI/aurora_ffi.swift
-Packages/AuroraKit/Sources/AuroraCoreFFI/include/aurora_ffiFFI.h
-Packages/AuroraKit/Sources/AuroraCoreFFI/include/aurora_ffiFFI.modulemap
+Packages/AuroraKit/Sources/aurora_ffiFFI/aurora_ffiFFI.h
 .DS_Store

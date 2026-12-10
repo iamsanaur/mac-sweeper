@@ -1,0 +1,8 @@
+// Used on Linux (development/CI), where the Rust engine is linked as a shared
+// library from core/target/release. On macOS the package uses the
+// AuroraCoreFFI.xcframework produced by scripts/build-core.sh instead.
+module aurora_ffiFFI [system] {
+    header "aurora_ffiFFI.h"
+    link "aurora_ffi"
+    export *
+}

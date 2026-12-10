@@ -176,7 +176,7 @@ fn now_secs() -> i64 {
 }
 
 /// Discovery: list candidates without measuring them.
-pub fn discover(rules: &[Rule], cancel: &CancellationToken) -> (Vec<Candidate>, Vec<PathBuf>) {
+pub fn discover(policy: &SafetyPolicy, rules: &[Rule], cancel: &CancellationToken) -> (Vec<Candidate>, Vec<PathBuf>) {
     let mut out = Vec::new();
     let mut inaccessible = Vec::new();
     let now = now_secs();
@@ -260,6 +260,9 @@ pub fn discover(rules: &[Rule], cancel: &CancellationToken) -> (Vec<Candidate>, 
             }
         }
     }
+    // A candidate enclosing protected or required locations can never be cleaned,
+    // and must not swallow the candidates nested inside it during dedupe.
+    out.retain(|c| !policy.encloses_protected_location(&c.path));
     (dedupe_nested(out), inaccessible)
 }
 
@@ -359,7 +362,7 @@ pub fn scan(policy: &SafetyPolicy, rules: &[Rule], cancel: &CancellationToken, p
     if let Some(p) = progress {
         p.set_phase("Discovering", rules.len() as u64);
     }
-    let (candidates, mut inaccessible) = discover(rules, cancel);
+    let (candidates, mut inaccessible) = discover(policy, rules, cancel);
     cancel.check()?;
     if let Some(p) = progress {
         p.set_phase("Measuring", candidates.len() as u64);
@@ -437,6 +440,22 @@ mod tests {
         assert_eq!(r.estimated_reclaimable_bytes, pre);
         // Every preselected item is Green.
         assert!(r.items.iter().filter(|i| i.recommendation == Recommendation::MoveToTrash).all(|i| i.risk == Risk::Green));
+    }
+
+    #[test]
+    fn temp_rule_enclosing_home_does_not_hide_caches() {
+        // Regression: when TMPDIR is an ancestor of home (e.g. tests, unusual setups),
+        // the temp-files rule must not swallow cache candidates inside home.
+        let t = tempfile::tempdir().unwrap();
+        let home = t.path().join("sandbox/home");
+        let layout = Layout::with_root(&home, t.path().join("root"));
+        write(&home.join("Library/Caches/com.example.editor/blob"), 4096);
+        let rules = builtin_rules(&layout, Some(t.path()));
+        let policy = SafetyPolicy::new(layout);
+        let r = scan(&policy, &rules, &CancellationToken::new(), None).unwrap();
+        assert!(r.items.iter().any(|i| i.path.ends_with("com.example.editor")), "{:?}", r.items.iter().map(|i| &i.path).collect::<Vec<_>>());
+        assert!(!r.items.iter().any(|i| i.path == t.path().join("sandbox")));
+        assert_eq!(policy.evaluate(&t.path().join("sandbox"), Risk::Green).risk, Risk::Red);
     }
 
     #[test]

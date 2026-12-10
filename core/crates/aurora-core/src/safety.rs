@@ -170,6 +170,16 @@ impl SafetyPolicy {
         self.protected.push(ProtectedRule { path: p.into(), kind: MatchKind::Subtree, reason: reason.into() });
     }
 
+    /// True if `p` is a strict ancestor of the home folder, a required
+    /// container or a protected location — removing it would take those along.
+    pub fn encloses_protected_location(&self, p: &Path) -> bool {
+        let strictly_inside = |c: &Path| c != p && c.starts_with(p);
+        strictly_inside(&self.layout.home)
+            || self.containers.iter().any(|c| strictly_inside(c))
+            || self.protected.iter().any(|r| r.kind == MatchKind::Subtree && strictly_inside(&r.path))
+            || self.user_exclusions.iter().any(|e| strictly_inside(e))
+    }
+
     /// Lexical evaluation (no filesystem access). Used for paths that may not exist.
     fn evaluate_lexical(&self, p: &Path, reasons: &mut Vec<String>) -> Risk {
         let mut risk = Risk::Green;
@@ -181,6 +191,10 @@ impl SafetyPolicy {
                 reasons.push(format!("Contains protected data ({}).", rule.path.display()));
                 risk = Risk::Red;
             }
+        }
+        if self.encloses_protected_location(p) {
+            reasons.push("Contains your home folder or other locations macOS and your apps require.".into());
+            risk = Risk::Red;
         }
         if self.containers.iter().any(|c| c == p) {
             reasons.push("This folder is required by macOS or your apps. Only items inside it can be cleaned.".into());
