@@ -38,8 +38,16 @@ Measured in a Linux container with 4 vCPUs (tmpfs-backed `/tmp`), 100,000 files 
 | Duplicate detection (min size 1 byte, 1,757 groups) | 3.9 s | 42 MB |
 | Cancellation of a running analysis | stops within about 8 ms | |
 
-Real Macs with APFS on SSD will differ. Cold-cache scans are dominated by
-metadata I/O. CI prints the same benchmark on a macOS runner.
+Same benchmark on a GitHub-hosted macOS 15 runner (APFS, warm cache):
+
+| Operation | Time |
+|-----------|------|
+| Analyze | 90 ms (about 1.1M files/s) |
+| Duplicate detection | 4.5 s |
+| Cancellation | stops within about 14 ms |
+
+The CLI reads peak memory from `/proc`, so it isn't reported on macOS. A
+user's own Mac will differ: cold-cache scans are dominated by metadata I/O.
 
 ## Manual test plan (summary)
 
