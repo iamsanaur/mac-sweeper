@@ -6,8 +6,8 @@
 |------|--------|
 | Rust engine | Implemented and unit-tested (Linux and macOS CI) |
 | AuroraKit | Implemented; integration tests against the real engine (Linux and macOS CI) |
-| SwiftUI app | Implemented; compiled in CI on macOS. **Not yet exercised interactively on a Mac**: the manual test plan in [TESTING.md](TESTING.md) is outstanding. |
-| App Store variant | Compiles; the sandbox folder-grant flow is untested on a real device |
+| SwiftUI app | Implemented; both variants compile warning-free in CI (Xcode 16.4) and the Direct build passes a launch smoke test. **Not yet exercised interactively**: the manual test plan in [TESTING.md](TESTING.md) is outstanding. |
+| App Store variant | Compiles in CI; the sandbox folder-grant flow is untested on a real Mac |
 | Signing and notarization | Not set up (needs a Developer ID) |
 
 ## Known limitations

@@ -15,7 +15,7 @@ into a test folder instead of the real Trash.
 | Permission-denied tests | same, run as a non-root user | Linux, macOS | Unreadable folders are reported as inaccessible, not counted |
 | Swift integration tests | `Packages/AuroraKit/Tests` | Linux, macOS | The real engine through UniFFI: Smart Scan, then selection, cleanup, history and restore; forged protected requests refused; Yellow items need an explicit choice; Red items can't be selected; analysis and duplicates; cancellation; system sample |
 | Benchmark | `aurora bench DIR --files N` | Linux, macOS (CI) | Generates a synthetic tree, times analysis and duplicate detection, reports peak memory, and checks cancellation latency |
-| App build | `xcodebuild` in CI | macOS | Both app variants compile |
+| App build and launch | `xcodebuild` in CI | macOS | Both app variants compile; the Direct build launches and stays up for 12 s (a screenshot is attached to the run's artifacts) |
 | Manual QA | Release checklist | macOS | UI flows, permissions, VoiceOver, light and dark mode |
 
 ## Running

@@ -31,8 +31,8 @@ It is built from two parts:
 | Component | State |
 |-----------|-------|
 | Rust engine | Implemented. 51 unit tests pass on Linux and run in CI on macOS. |
-| AuroraKit (Swift) | Implemented. 11 integration tests pass against the real engine on Linux. CI runs them on macOS. |
-| SwiftUI app | Implemented. Compiled only in CI on a macOS runner (see the CI badge / Actions tab). It has not yet been run interactively on a Mac. |
+| AuroraKit (Swift) | Implemented. 11 integration tests pass against the real engine on Linux and macOS. |
+| SwiftUI app | Implemented. Both variants compile with no warnings (Xcode 16.4, CI on macOS 15), and the Direct build launches and stays running in a CI smoke test. It has not yet been exercised interactively; see the manual test plan. |
 | Read-only CLI (`aurora`) | Implemented. Used for diagnostics and the benchmark. |
 
 See [docs/ROADMAP.md](docs/ROADMAP.md) for known gaps.
